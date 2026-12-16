@@ -110,7 +110,14 @@ func (p *CopyPropagator) Apply(query ast.Body) ast.Body {
 			headvars:   headvars,
 		}
 
-		expr = p.plugBindings(pctx, expr)
+		// A with modifier changes the meaning of its replacement target within
+		// this expression. Inlining an outer binding (for example role = input.role)
+		// into f(role) with input as {...} would read input.role under the override
+		// instead of preserving the value bound outside it. Keep the variable here;
+		// the safety pass below restores its binding if it was eliminated earlier.
+		if len(expr.With) == 0 {
+			expr = p.plugBindings(pctx, expr)
+		}
 
 		// Recurse into not-bodies after plugging outer bindings.
 		if n, ok := expr.Terms.(*ast.Not); ok {
